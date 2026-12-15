@@ -1,0 +1,140 @@
+<?php
+header('Content-Type: text/html; charset=UTF-8');
+$values = [
+    'product_code' => '',
+    'product_name' => '',
+    'price' => '',
+    'category' => ''
+];
+$errors = [];
+$isValid = false;
+$isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
+
+if ($isPost) {
+    foreach (array_keys($values) as $key) {
+        $raw = $_POST[$key] ?? '';
+        if (!is_string($raw)) {
+            $errors[$key] = 'ชนิดข้อมูลไม่ถูกต้อง';
+        } else {
+            $values[$key] = trim($raw);
+        }
+    }
+
+    // ตรวจสอบรหัสสินค้า (W15-W16)
+    if (!isset($errors['product_code'])) {
+        if ($values['product_code'] === '') {
+            $errors['product_code'] = 'กรุณากรอกรหัสสินค้า';
+        } elseif (preg_match('/\AP[0-9]{3}\z/', $values['product_code']) !== 1) {
+            $errors['product_code'] = 'รหัสสินค้าต้องเป็น P ตามด้วยตัวเลข 3 หลัก';
+        }
+    }
+
+    // ตรวจสอบชื่อสินค้า (W17-W18)
+    if (!isset($errors['product_name'])) {
+        $productName = $values['product_name'];
+        if ($productName === '') {
+            $errors['product_name'] = 'กรุณากรอกชื่อสินค้า';
+        } elseif (preg_match('//u', $productName) !== 1) {
+            $errors['product_name'] = 'ข้อความต้องเป็น UTF-8 ที่ถูกต้อง';
+        } else {
+            if (function_exists('mb_strlen')) {
+                $length = mb_strlen($productName, 'UTF-8');
+            } else {
+                $length = preg_match_all('/./us', $productName);
+            }
+            if ($length === false || $length > 100) {
+                $errors['product_name'] = 'ชื่อสินค้าต้องไม่เกิน 100 อักขระ';
+            }
+        }
+    }
+
+    // ตรวจสอบราคา (W19-W20)
+    if (!isset($errors['price'])) {
+        $price = $values['price'];
+        if ($price === '') {
+            $errors['price'] = 'กรุณากรอกราคา';
+        } elseif (preg_match('/\A[0-9]+(?:\.[0-9]{1,2})?\z/', $price) !== 1) {
+            $errors['price'] = 'ราคาต้องเป็นตัวเลขทศนิยมไม่เกิน 2 ตำแหน่ง';
+        } elseif (!is_finite((float) $price) || (float) $price <= 0) {
+            $errors['price'] = 'ราคาต้องเป็นค่าจำกัดและมากกว่า 0';
+        }
+    }
+
+    // ตรวจสอบหมวดหมู่ (W21)
+    if (!isset($errors['category'])) {
+        $allowedCategories = ['computer', 'accessory', 'network'];
+        if (!in_array($values['category'], $allowedCategories, true)) {
+            $errors['category'] = 'กรุณาเลือกหมวดหมู่ที่กำหนด';
+        }
+    }
+
+    // ตัดสินผล Validation ทั้งหมด (W23)
+    $isValid = count($errors) === 0;
+} // <-- ย้ายปีกกาปิดของ if ($isPost) มาไว้ตรงนี้
+?>
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ตรวจสอบข้อมูลสินค้า</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main>
+    <h1>ตรวจสอบข้อมูลสินค้า</h1>
+    <p><a href="search.php">ทดลองส่งข้อมูลแบบ GET</a></p>
+
+    <?php if ($isPost && $isValid) { ?>
+        <div class="success">
+            <h2>บันทึกข้อมูลสินค้าสำเร็จ</h2>
+            <ul>
+                <li><strong>รหัสสินค้า:</strong> <?php echo htmlspecialchars($values['product_code'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></li>
+                <li><strong>ชื่อสินค้า:</strong> <?php echo htmlspecialchars($values['product_name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></li>
+                <li><strong>ราคา:</strong> <?php echo htmlspecialchars(number_format((float) $values['price'], 2), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?> บาท</li>
+                <li><strong>หมวดหมู่:</strong> <?php echo htmlspecialchars($values['category'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></li>
+            </ul>
+        </div>
+    <?php } ?>
+
+    <form action="index.php" method="post" novalidate>
+        <label for="product_code">รหัสสินค้า</label>
+        <input type="text" id="product_code" name="product_code" value="<?php
+            echo htmlspecialchars($values['product_code'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        ?>">
+        <?php if (isset($errors['product_code'])) { ?>
+            <p class="error"><?php echo htmlspecialchars($errors['product_code'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></p>
+        <?php } ?>
+
+        <label for="product_name">ชื่อสินค้า</label>
+        <input type="text" id="product_name" name="product_name" value="<?php
+            echo htmlspecialchars($values['product_name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        ?>">
+        <?php if (isset($errors['product_name'])) { ?>
+            <p class="error"><?php echo htmlspecialchars($errors['product_name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></p>
+        <?php } ?>
+
+        <label for="price">ราคา (บาท)</label>
+        <input type="text" id="price" name="price" inputmode="decimal" value="<?php
+            echo htmlspecialchars($values['price'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        ?>">
+        <?php if (isset($errors['price'])) { ?>
+            <p class="error"><?php echo htmlspecialchars($errors['price'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></p>
+        <?php } ?>
+
+        <label for="category">หมวดหมู่</label>
+        <select id="category" name="category">
+            <option value="">-- เลือกหมวดหมู่ --</option>
+            <option value="computer" <?php if ($values['category'] === 'computer') { echo 'selected'; } ?>>Computer</option>
+            <option value="accessory" <?php if ($values['category'] === 'accessory') { echo 'selected'; } ?>>Accessory</option>
+            <option value="network" <?php if ($values['category'] === 'network') { echo 'selected'; } ?>>Network</option>
+        </select>
+        <?php if (isset($errors['category'])) { ?>
+            <p class="error"><?php echo htmlspecialchars($errors['category'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></p>
+        <?php } ?>
+
+        <button type="submit">ตรวจสอบข้อมูล</button>
+    </form>
+</main>
+</body>
+</html>
